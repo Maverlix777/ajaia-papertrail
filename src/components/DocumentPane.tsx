@@ -41,7 +41,7 @@ type Props = {
   handleRef: MutableRefObject<PaneHandle | null>;
   onSaved: (doc: Doc) => void;
   onDeleted: (id: string) => void;
-  onReload: () => void;
+  onReload: (id: string) => Promise<void>;
   onCopyCreated: (doc: Doc) => void;
   onBack: () => void;
   onError: (message: string) => void;
@@ -59,6 +59,8 @@ export function DocumentPane({ doc, autoFocusTitle, handleRef, onSaved, onDelete
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState<string | null>(null);
 
   const titleRef = useRef(doc.title);
   const titleInput = useRef<HTMLInputElement>(null);
@@ -243,9 +245,16 @@ export function DocumentPane({ doc, autoFocusTitle, handleRef, onSaved, onDelete
     }
   }
 
-  function reloadLatest() {
-    markClean();
-    onReload();
+  async function reloadLatest() {
+    setReloading(true);
+    setReloadError(null);
+    try {
+      await onReload(doc.id);
+    } catch (e) {
+      setReloadError(messageOf(e));
+    } finally {
+      setReloading(false);
+    }
   }
 
   return (
@@ -298,15 +307,16 @@ export function DocumentPane({ doc, autoFocusTitle, handleRef, onSaved, onDelete
           <div className="banner banner-warn" role="alert">
             <AlertTriangle size={18} aria-hidden="true" />
             <div>
-              <strong>Someone saved a newer version.</strong> Saving is paused so nothing gets overwritten. Your edits are still on
-              this page.
+              <strong>Someone saved a newer version.</strong> Saving is paused so nothing gets overwritten. Loading the latest
+              version will replace your unsaved edits if it succeeds.
+              {reloadError && <p>Couldn’t load the latest version. {reloadError} Your edits are still here.</p>}
               <div className="banner-actions">
-                <button type="button" className="btn btn-primary btn-sm" onClick={saveCopy} disabled={copying}>
+                <button type="button" className="btn btn-primary btn-sm" onClick={saveCopy} disabled={copying || reloading}>
                   {copying && <LoaderCircle className="spin" size={14} aria-hidden="true" />}
                   Keep my edits as a copy
                 </button>
-                <button type="button" className="btn btn-quiet btn-sm" onClick={reloadLatest}>
-                  Load latest version
+                <button type="button" className="btn btn-quiet btn-sm" onClick={reloadLatest} disabled={copying || reloading}>
+                  {reloading ? 'Loading latest version…' : 'Load latest version'}
                 </button>
               </div>
             </div>

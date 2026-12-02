@@ -18,9 +18,16 @@ const voiceDir = join(homedir(), '.local/share/ajaia-docs');
 const python = process.env.PIPER_PYTHON || join(voiceDir, 'piper-venv/bin/python');
 const model = process.env.PIPER_MODEL || join(voiceDir, 'en_US-lessac-medium.onnx');
 const base = new URL(process.env.BASE_URL || 'https://docs.kolobovdjp.org');
-if (base.href !== `${base.origin}/` || ![
-  'http://localhost:3487', 'http://127.0.0.1:3487', 'https://docs.kolobovdjp.org',
-].includes(base.origin)) throw new Error('BASE_URL must be the local or approved public practice prototype origin.');
+// Restrict recording and its write/cleanup workflow to explicitly approved demo origins.
+const approved = ['http://localhost:3487', 'http://127.0.0.1:3487', 'https://docs.kolobovdjp.org'];
+if (process.env.VIDEO_ALLOW_ORIGIN) {
+  const allowed = new URL(process.env.VIDEO_ALLOW_ORIGIN);
+  if (allowed.protocol !== 'https:' || allowed.origin !== process.env.VIDEO_ALLOW_ORIGIN) throw new Error('VIDEO_ALLOW_ORIGIN must be an https origin without a path.');
+  approved.push(allowed.origin);
+}
+if (base.href !== `${base.origin}/` || !approved.includes(base.origin)) {
+  throw new Error('BASE_URL must be a local origin, the practice origin, or the https origin named in VIDEO_ALLOW_ORIGIN.');
+}
 
 const chromeArgs = await chromeDnsArgs(base.origin);
 const suffix = randomBytes(3).toString('hex');
@@ -209,15 +216,24 @@ const stageActions = (a, b, release) => {
         assert(!/<\/?(?:p|h1|strong)\b/i.test(text));
       });
     }],
-    design: [a, async (at) => {
-      await at(4, () => alice.keyboard.press('Escape'));
+    // The share dialog stays open while the role model is described, then closes for the next beat.
+    design: [a, async (at, { seconds }) => {
+      await at(Math.max(4, seconds - 2), () => alice.keyboard.press('Escape'));
       await expect(editor(alice)).toHaveAttribute('contenteditable', 'true', timing);
     }],
+    // Reopen the earlier draft and return to the briefing: two separate documents, no edits made.
+    decisions: [a, async (at, { seconds }) => {
+      await at(Math.max(3, seconds * 0.3), () => openDocument(alice, original));
+      await at(Math.max(8, seconds * 0.65), () => openDocument(alice, imported));
+      await expect(editor(alice)).toHaveAttribute('contenteditable', 'true', timing);
+    }],
+    scope: [a],
     qa: [b, async (at) => {
       await at(3.5, () => refreshDocument(bob, imported), { navigation: true });
       await expect(editor(bob)).toHaveAttribute('contenteditable', 'false', timing);
       await expect(editor(bob)).toContainText('Bring the paper tide chart', timing);
     }],
+    ai: [b],
   };
 };
 
@@ -269,7 +285,7 @@ try {
     const [alice, bob] = await Promise.all([attachContext(browser), attachContext(browser)]);
     release = trackCreated(alice.page);
     const health = await alice.page.goto('/api/health', { timeout: 10_000 });
-    assert(health?.ok() && (await health.json()).ok === true, 'The practice app did not pass /api/health.');
+    assert(health?.ok() && (await health.json()).ok === true, 'The demo app did not pass /api/health.');
     await Promise.all([alice.page.goto('/'), bob.page.goto('/')]);
     await expect(button(alice.page, 'Continue as Alice')).toBeVisible(timing);
     await expect(button(bob.page, 'Continue as Bob')).toBeVisible(timing);
@@ -278,7 +294,7 @@ try {
       const [active, act] = actions[stage.key];
       await active.page.bringToFront();
       console.log(`${stage.key}: ${stage.seconds}s`);
-      Object.assign(stage, await capture(active.cdp, work, stage.key, stage.seconds, act));
+      Object.assign(stage, await capture(active.cdp, work, stage.key, stage.seconds, act && ((at) => act(at, stage))));
     }
     await release.check();
   } finally {
@@ -290,7 +306,7 @@ try {
   await mux(work, stages, output);
   const verified = await verifyVideo(output, total);
   await writeFile(join(work, 'walkthrough.json'), JSON.stringify({
-    application: 'Papertrail — practice prototype', origin: base.origin,
+    application: 'Papertrail', origin: base.origin,
     capture: 'Playwright / system Google Chrome / CDP', narration: 'Piper en_US; synthesized',
     verified, stages: stages.map(({ captions, ...stage }) => stage),
   }, null, 2) + '\n');

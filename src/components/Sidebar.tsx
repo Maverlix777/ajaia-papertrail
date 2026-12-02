@@ -79,11 +79,11 @@ export function Sidebar(p: Props) {
           New document
         </button>
         <label className={cx('btn btn-quiet btn-block file-btn', p.importing && 'is-busy')}>
-          <input type="file" className="sr-only" accept=".txt,.md,.docx" aria-describedby="import-formats" disabled={p.importing} onChange={pickFile} />
+          <input type="file" className="sr-only" accept=".txt,.md,.markdown,.docx,.html,.htm" aria-describedby="import-formats" disabled={p.importing} onChange={pickFile} />
           {p.importing ? <LoaderCircle className="spin" size={16} aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
           Import file
         </label>
-        <span id="import-formats" className="nav-empty">.txt, .md, .docx · up to 2 MB</span>
+        <span id="import-formats" className="nav-empty">.txt, .md / .markdown, .docx, .html / .htm · 2 MiB max</span>
       </div>
 
       <nav className="doc-nav" aria-label="Your documents">

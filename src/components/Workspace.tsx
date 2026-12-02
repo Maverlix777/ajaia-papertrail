@@ -181,6 +181,15 @@ function Shell({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
     setList((l) => (l ? { owned: patch(l.owned), shared: patch(l.shared) } : l));
   }, []);
 
+  async function reloadLatest(id: string) {
+    const token = reqRef.current;
+    // Leave the dirty editor mounted until the replacement is available.
+    const doc = await api.get(id);
+    if (token !== reqRef.current) return;
+    onSaved(doc);
+    showDoc(doc, 'none', false);
+  }
+
   const addToList = useCallback((doc: Doc) => {
     const s = toSummary(doc);
     setList((l) => ({ owned: [s, ...(l?.owned ?? []).filter((d) => d.id !== s.id)], shared: l?.shared ?? [] }));
@@ -268,7 +277,7 @@ function Shell({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
             handleRef={paneRef}
             onSaved={onSaved}
             onDeleted={onDeleted}
-            onReload={() => void loadDoc(view.doc.id, 'none')}
+            onReload={reloadLatest}
             onCopyCreated={(d) => {
               addToList(d);
               showDoc(d, 'push', false);

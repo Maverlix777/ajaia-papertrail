@@ -3,12 +3,9 @@ import { chromeDnsArgs } from './scripts/public-dns.mjs';
 
 const baseURL = process.env.BASE_URL || 'http://localhost:3487';
 const target = new URL(baseURL);
-if (target.href !== `${target.origin}/` || ![
-  'http://localhost:3487',
-  'http://127.0.0.1:3487',
-  'https://docs.kolobovdjp.org',
-].includes(target.origin)) {
-  throw new Error('BASE_URL must be the local or approved public practice prototype origin.');
+const local = target.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(target.hostname);
+if (target.href !== `${target.origin}/` || (!local && target.origin !== 'https://docs.kolobovdjp.org')) {
+  throw new Error('BASE_URL must be a local development origin or the public Papertrail demo origin.');
 }
 
 export default defineConfig({

@@ -234,7 +234,8 @@ test('document quota leaves storage reusable after its owner removes a document'
     assert.equal(document.title, 'Untitled document');
     created.push(document.id);
   }
-  assert.match((await json<{ error: string }>(collection.POST(request('documents', 'POST', carol)), 409)).error, /quota/i);
+  // A quota failure is not a stale revision; the editor reserves 409 for conflicts.
+  assert.match((await json<{ error: string }>(collection.POST(request('documents', 'POST', carol)), 422)).error, /quota/i);
   const id = created[0];
   assert.equal((await item.DELETE(request(`documents/${id}`, 'DELETE', carol), docContext(id))).status, 204);
   assert.equal((await collection.POST(request('documents', 'POST', carol))).status, 201);

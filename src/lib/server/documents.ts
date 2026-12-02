@@ -116,7 +116,7 @@ function checkStorage(db: Database.Database, owner: string, additionalBytes: num
     FROM documents WHERE owner_id = ?
   `).get(owner) as { documents: number; bytes: number };
   if ((creating && used.documents >= MAX_DOCUMENTS) || used.bytes + additionalBytes > MAX_OWNER_HTML_BYTES) {
-    throw new ApiError(409, 'Demo storage quota reached. Delete or shorten another document first.');
+    throw new ApiError(422, 'Demo storage quota reached. Delete or shorten another document first.');
   }
 }
 
