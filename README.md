@@ -2,7 +2,7 @@
 
 A small document workspace built around one workflow: write or import a document, save it, and share it with a teammate without sending another copy.
 
-**[Open the live demo](https://docs.kolobovdjp.org/)** · [Submission](SUBMISSION.md) · [Architecture](ARCHITECTURE.md) · [AI workflow](AI_WORKFLOW.md)
+**[Public demo (not verified)](https://docs.kolobovdjp.org/)** · [Submission](SUBMISSION.md) · [Architecture](ARCHITECTURE.md) · [AI workflow](AI_WORKFLOW.md)
 
 ## Try it in two browser windows
 
@@ -11,7 +11,7 @@ A small document workspace built around one workflow: write or import a document
 3. On the imported document, click **Share** → **Bob Chen** → **Can view** → **Grant access**.
 4. In a fresh Chrome window/profile, choose **Continue as Bob**. Under **Shared with me**, open the imported document. It is read-only; Alice's other draft is absent. Try **Export text**. As Alice, grant **Can edit** instead or revoke the grant; reopen as Bob to check the result.
 
-Alice Morgan, Bob Chen and Carol Reyes are seeded identities, not real accounts. **The hosted workspace is a shared public sandbox. Anyone can choose any demo identity. Use synthetic content only.** Reviewers who want clean state can run locally against their own SQLite database.
+Alice Morgan, Bob Chen and Carol Reyes are seeded identities. Anyone with access to the app can choose any demo identity. **Use synthetic content in a shared deployment.** For a separate workspace, run locally against your own SQLite database.
 
 ## Run locally
 
@@ -23,15 +23,35 @@ npm run dev
 # Open http://localhost:3487
 ```
 
-In another shell, with the dev server still running:
+Development creates `data/papertrail.sqlite`; restart or refresh does not delete it. `npm run build` produces the production build. For `npm start`, set `APP_ORIGIN` to the exact browser-facing origin (e.g. `http://localhost:3487`), `DB_PATH` to a writable private SQLite file path, and `SESSION_SECRET` to a newly generated random value (`openssl rand -hex 32`). Do not check in credentials or database files. A public deployment needs HTTPS, one writable persistent volume and one app process.
+
+## Run tests
+
+Run the negative-path suite from the repository root. It uses Node's test runner and needs no dependency install, network access, or running app.
 
 ```sh
-npm test          # isolated database and route tests
-npm run typecheck
-npm run test:e2e  # real Google Chrome; default path /usr/bin/google-chrome
+node --experimental-strip-types --test tests/negative/negative-path.test.mjs
 ```
 
-Development creates `data/papertrail.sqlite`; restart or refresh does not delete it. `npm run build` produces the production build. For `npm start`, set `APP_ORIGIN` to the exact browser-facing origin (e.g. `http://localhost:3487`), `DB_PATH` to a writable private SQLite file path, and `SESSION_SECRET` to a newly generated random value (`openssl rand -hex 32`). Do not check in credentials or database files. A public deployment needs HTTPS, one writable persistent volume and one app process.
+Run `npm ci` before using these commands. They were not verified here.
+
+- `npm test` runs Vitest tests in `tests/unit` against isolated SQLite state.
+- `npm run test:e2e` runs Playwright tests in `tests/e2e` with Google Chrome (`/usr/bin/google-chrome`). Start the app with `npm run dev` in another shell first. The default target is `http://localhost:3487`.
+- `npm run typecheck` runs TypeScript without emitting build files.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `src/app` | Next.js pages, layout and styles |
+| `src/app/api` | Route handlers for sessions, documents, sharing, import, export and health |
+| `src/lib/server` | SQLite persistence, session and access checks, import, sanitization and text export |
+| `src/components` | Workspace UI, editor and sharing controls |
+| `tests/unit` | Vitest route tests |
+| `tests/e2e` | Playwright browser tests |
+| `tests/negative` | Offline negative-path tests for helpers and text export |
+| `samples` | Synthetic text, Markdown and DOCX samples and the DOCX generator |
+| `scripts` | Walkthrough recording, media processing and narration tooling |
 
 ## Import and export
 
